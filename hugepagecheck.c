@@ -1,11 +1,16 @@
 #include <assert.h>
 #include <errno.h>
+#include <stdint.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
+#include <unistd.h>
+
+#include <sys/mman.h>
 
 #include "hugepagecheck.h"
 
-int check_huge_page_status() {
+int check_status_file() {
   FILE* huge_page_enabled = fopen(STATUS_FILE, "r");
   if (huge_page_enabled == NULL) {
     perror(NULL);
@@ -38,4 +43,54 @@ int check_huge_page_status() {
   fclose(huge_page_enabled);
 
   return strcmp(status, "always") == 0;
+}
+
+int check_pid_file() {
+  int* ptr;
+  if (posix_memalign((void**) &ptr, 1 << 21, 1 << 21) != 0) {
+    return -1;
+  }
+  madvise((void*) ptr, 1 << 21, MADV_HUGEPAGE);
+  ptr[0] = 0;
+
+  int pid = (int) getpid();
+  char proc_filename[35];
+  proc_filename[0] = '\0';
+  strcat(proc_filename, "/proc/");
+  sprintf(proc_filename + 6, "%d", pid);
+  strcat(proc_filename, "/pagemap");
+
+  FILE* proc_mmap = fopen(proc_filename, "r");
+  if (proc_mmap == NULL) {
+    perror(NULL);
+    return -1;
+  }
+  
+  uint64_t pagemap_val;
+  assert(fseek(proc_mmap, ((long) ptr / (1 << 12)) * 8, SEEK_SET) == 0);
+  assert(fread(&pagemap_val, 8, 1, proc_mmap) == 1);
+  if (pagemap_val & 1 << 63) {
+    for (int i = 0; i < 2 << 9; i++) {
+      // CHECK ALL PAGES HAVE SAME STARTING PFN
+      // FIGURE OUT small endian or big endian
+    }
+
+    return 1;
+  }
+
+  return -1;
+}
+
+int check_huge_page_status() {
+  int result = check_status_file();
+  if (result != -1) {
+    // return result;
+  }
+
+  result = check_pid_file();
+  if (result != -1) {
+    return result;
+  }
+
+  return -1;
 }
