@@ -27,9 +27,7 @@ int check_TLB_miss_latency(int huge_page_enabled) {
   printf("STARTING TLB TIMING\n");
 
   int count = 0;
-  /**
   for (int i = 0; i < ALLOC_SIZE; i++) {
-    printf("%d\n", i);
     clock_gettime(CLOCK_MONOTONIC, &start);
     count += (int) *(base_ptr + i);
     clock_gettime(CLOCK_MONOTONIC, &end);
@@ -41,9 +39,6 @@ int check_TLB_miss_latency(int huge_page_enabled) {
     hit_time += end.tv_nsec - start.tv_nsec + 1e9 * (end.tv_sec - start.tv_sec);
 
     count++;
-  }
-  **/
-  while (1) {
   }
 
   printf("COUNT: %d, %d\n", ALLOC_SIZE / PAGE_SIZE, count);

@@ -53,6 +53,11 @@ int check_pid_file() {
   madvise((void*) ptr, 1 << 21, MADV_HUGEPAGE);
   ptr[0] = 0;
 
+  if (geteuid() != 0) {
+    free(ptr);
+    return -1;
+  }
+
   int pid = (int) getpid();
   char proc_filename[35];
   proc_filename[0] = '\0';
@@ -65,11 +70,17 @@ int check_pid_file() {
     perror(NULL);
     return -1;
   }
+
+  ptr[0] = 0;
   
   uint64_t pagemap_val;
+  uint64_t test;
   assert(fseek(proc_mmap, ((long) ptr / (1 << 12)) * 8, SEEK_SET) == 0);
   assert(fread(&pagemap_val, 8, 1, proc_mmap) == 1);
-  if (pagemap_val & 1 << 63) {
+  assert(fread(&test, 8, 1, proc_mmap) == 1);
+  printf("PFN: %lx, %lx\n", pagemap_val & 0x007FFFFFFFFFFFFF, test & 0x7FFFFFFFFFFFFF);
+  if (pagemap_val & ((long) 1 << 63)) {
+    printf("PRESENT");
     for (int i = 0; i < 2 << 9; i++) {
       // CHECK ALL PAGES HAVE SAME STARTING PFN
       // FIGURE OUT small endian or big endian
@@ -82,7 +93,7 @@ int check_pid_file() {
 }
 
 int check_huge_page_status() {
-  int result = check_status_file();
+  int result = 0; // check_status_file();
   if (result != -1) {
     // return result;
   }
