@@ -10,10 +10,13 @@
 #include <linux/sched.h>
 #include <err.h>
 #include <pthread.h>
+#include <x86intrin.h>
+#include <stdint.h>
 
 #define PARENT_CPU 0
 #define CHILD_CPU 53
 #define BUFFER_LEN 1024
+#define get_time_cc __rdtsc
 
 int fib(int n);
 void swap(int* p1, int* p2);
@@ -36,12 +39,20 @@ int main(int argc, char** argv) {
     // swap(&a, &b);
     // printf("a: %d, b: %d", a, b);
 
+    struct timespec res_ts;
+    clock_getres(CLOCK_REALTIME, &res_ts);
+    printf("Clock res: %ld\n", timespec_to_ns(&res_ts));
+
     int num_cpus = count_cpus();
     if (num_cpus == -1) {
         printf("Unable to find system CPU count via sysconf\n");
     } else {
         // printf("System has %d CPUs generally available\n", count_cpus());
     }
+
+    // base timing offset
+    printf("Base measuring delay: %ldns\n", get_time_ns() - get_time_ns());
+    printf("Base measuring cycles: %lld cycles\n", get_time_cc() - get_time_cc());
 
     cpu_set_t cpu;
     CPU_SET(PARENT_CPU, &cpu);
@@ -71,16 +82,17 @@ int main(int argc, char** argv) {
     printf("Parent Thread\n");
 
     // printf("Mem To Free: %p\n", memory);
-    long start = get_time_ns();
-    // memory[0] = 12;
+    long start = get_time_cc();
+    memory[0] = 12;
     // TODO the difference in latency due to crossing the QPI (if there is any)
     //      gets hidden by the larger amount of memory accesses since not every
     //      one causes memory to need to cross the QPI due to caching on the CPU
     //      so need to find a different access pattern for this memory and access
     //      it differently depending on CPU cache size?
-    memset_count_up(memory, BUFFER_LEN, 20000);
-    long end = get_time_ns();
-    printf("Time to access child thread memory: %ldns\n", end - start);
+    // memset_count_up(memory, BUFFER_LEN, 20000);
+    // memset_count_up(memory, 1, 10001);
+    long end = get_time_cc();
+    printf("Time to access child thread memory: %ld cycles\n", end - start);
 
     free(memory);
 
@@ -112,10 +124,11 @@ int* use_memory() {
     int* memory = (int*) calloc(BUFFER_LEN, sizeof(int));
     // printf("Mem addr: %p\n", memory);
 
-    long start = get_time_ns();
     memset_count_up(memory, BUFFER_LEN, 10000);
-    long end = get_time_ns();
-    printf("Time elapsed: %ldns\n", end - start);
+    long start = get_time_cc();
+    memory[0] = 12;
+    long end = get_time_cc();
+    printf("Time elapsed: %ld cycles\n", end - start);
     return memory;
 }
 
@@ -143,7 +156,7 @@ void memset_count_up(int* start, int len, int target) {
     }
 }
 
-long timespec_to_ns(struct timespec* ts) {
+inline long timespec_to_ns(struct timespec* ts) {
     return ts->tv_sec * 1e9 + ts->tv_nsec;
 }
 
@@ -151,7 +164,7 @@ int count_cpus() {
     return sysconf(_SC_NPROCESSORS_ONLN); // equivalent to get_nprocs() from sys/sysinfo.h
 }
 
-long get_time_ns() {
+inline long get_time_ns() {
     struct timespec ts;
     clock_gettime(CLOCK_REALTIME, &ts);
     return timespec_to_ns(&ts);
