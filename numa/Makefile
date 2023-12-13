@@ -7,7 +7,7 @@ run-opt: build-opt
 	./numa
 
 build: numa.c
-	gcc --std=c17 -Wall -o numa numa.c
+	gcc --std=c17 -Wall -O0 -o numa numa.c
 
 build-opt: numa.c
 	gcc --std=c17 -Wall -O3 -o numa numa.c

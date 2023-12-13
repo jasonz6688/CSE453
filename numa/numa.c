@@ -55,6 +55,7 @@ int main(int argc, char** argv) {
     printf("Base measuring cycles: %lld cycles\n", get_time_cc() - get_time_cc());
 
     cpu_set_t cpu;
+    CPU_ZERO(&cpu);
     CPU_SET(PARENT_CPU, &cpu);
     if (sched_setaffinity(getpid(), sizeof(cpu), &cpu) == -1)
         err(EXIT_FAILURE, "sched_setaffinity");
@@ -109,6 +110,7 @@ void* child_thread(void* r) {
     // long num_cpus = (long) args[1];
 
     cpu_set_t cpu;
+    CPU_ZERO(&cpu);
     CPU_SET(CHILD_CPU, &cpu);
     if (sched_setaffinity(getpid(), sizeof(cpu), &cpu) == -1)
         printf("ERROR Child thread failed to set CPU affinity, results may be invalid");
