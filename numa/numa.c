@@ -14,7 +14,7 @@
 #include <stdint.h>
 
 #define PARENT_CPU 0
-#define CHILD_CPU 53
+#define CHILD_CPU 14
 #define BUFFER_LEN 1024
 #define get_time_cc __rdtsc
 
@@ -84,7 +84,9 @@ int main(int argc, char** argv) {
 
     // printf("Mem To Free: %p\n", memory);
     long start = get_time_cc();
+    __asm__ volatile ("mfence" ::: "memory");
     memory[0] = 12;
+    __asm__ volatile ("mfence" ::: "memory");
     // TODO the difference in latency due to crossing the QPI (if there is any)
     //      gets hidden by the larger amount of memory accesses since not every
     //      one causes memory to need to cross the QPI due to caching on the CPU
@@ -128,9 +130,13 @@ int* use_memory() {
 
     memset_count_up(memory, BUFFER_LEN, 10000);
     long start = get_time_cc();
+    __asm__ volatile ("mfence" ::: "memory");
     memory[0] = 12;
+    __asm__ volatile ("mfence" ::: "memory");
     long end = get_time_cc();
     printf("Time elapsed: %ld cycles\n", end - start);
+    __builtin___clear_cache(memory, memory + BUFFER_LEN);
+    __asm__ volatile ("mfence" ::: "memory");
     return memory;
 }
 
