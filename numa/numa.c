@@ -69,7 +69,7 @@ int main(int argc, char** argv) {
         pthread_cond_wait(&cv, &mutex);
 
     pthread_mutex_unlock(&mutex);
-    printf("Parent Thread\n");
+    printf("\nParent Thread on CPU %d\n", PARENT_CPU);
 
     // use mfence to prevent CPU reordering timing instructions
     // around the instruction we want to time
@@ -90,17 +90,19 @@ int main(int argc, char** argv) {
 
 void* child_thread(void* r) {
     pthread_mutex_lock(&mutex);
-    printf("Child Thread\n");
     void** args = (void**) r;
     int** receiver = (int**) args[0];
     long num_cpus = (long) args[1];
+    // int thread_cpu = CHILD_CPU;
+    // The last CPU could be a safe bet to not be on
+    // the same physical core as the first CPU
+    int thread_cpu = num_cpus - 1;
+
+    printf("\nChild Thread on CPU %d\n", thread_cpu);
 
     cpu_set_t cpu;
     CPU_ZERO(&cpu);
-    // The last CPU is a safe bet to not be on
-    // the same physical core as the first CPU
-    CPU_SET(num_cpus - 1, &cpu);
-    // CPU_SET(CHILD_CPU, &cpu);
+    CPU_SET(thread_cpu, &cpu);
 
     if (sched_setaffinity(getpid(), sizeof(cpu), &cpu) == -1)
         printf("ERROR Child thread failed to set CPU affinity, results may be invalid");
@@ -123,7 +125,7 @@ int* use_memory() {
     __asm__ volatile ("mfence" ::: "memory");
     long end = get_time_cc();
 
-    printf("Time elapsed: %ld cycles\n", end - start);
+    printf("Time to access memory: %ld cycles\n", end - start);
     __builtin___clear_cache(memory, memory + BUFFER_LEN);
     __asm__ volatile ("mfence" ::: "memory");
 
